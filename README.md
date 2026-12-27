@@ -18,7 +18,8 @@ part of the TraineR2 family.
 Severity = lesion pixels ÷ leaf pixels.
 
 The app opens with a splash screen; while it is shown, the AI model starts downloading in
-the background, so it is usually ready by the time AI selection is used.
+the background, so it is usually ready by the time AI selection is used. Once AI selection has been
+used on a device, new photos are analyzed ahead there, even while selecting by color.
 
 Everything runs in the browser: images are never uploaded anywhere. Colors are compared
 in CIELAB with lightness weighted half, and the first tap in each step starts from an
@@ -27,5 +28,8 @@ automatic (Otsu) threshold. Large images are scaled to at most 1200 px on the lo
 Saved measurements stay in the browser and can be copied as CSV
 (sample, leaf_px, lesion_px, severity_pct, leaf_method, thresholds, time).
 
-The app is a single file, `index.html`. To publish it with GitHub Pages:
+The app is `index.html` plus `vendor/`, which holds Transformers.js 3.8.1 and its ONNX Runtime
+files (copied unmodified from the npm package `@huggingface/transformers`), so the AI library
+loads from the app's own site. If they are missing, the app falls back to the jsDelivr CDN.
+Downloads that fail are retried. Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
 Settings → Pages → Deploy from a branch → `main`, `/ (root)`.

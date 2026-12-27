@@ -92,7 +92,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;color:var(--ink)}
 td{padding:6px 2px;border-bottom:1px solid var(--line)}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
 td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mute)}
-.note{font-size:13px;color:var(--mute);margin:0}
+.note{font-size:13px;color:var(--mute);margin:0;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px max(16px,env(safe-area-inset-bottom,0px));margin-top:auto}
 </style>
@@ -198,6 +198,8 @@ function setImage(src, name) {
   S.leaf = new Uint8Array(S.N); S.les = new Uint8Array(S.N);
   layout(); resetView(); setStep(1); update();
   if (S.leafMode === 'ai') embed().catch(aiFail);
+  // people who use the AI on this device get their photos analyzed ahead, while they look at them
+  else if (name !== SAMPLE && usesAI()) embed().catch((e) => console.warn(e));
 }
 
 async function loadFile(fl) {
@@ -432,8 +434,13 @@ function addSeed(x, y) {
 }
 
 // ---------- AI leaf selection (SlimSAM through Transformers.js, runs in the browser) ----------
-const TJS_URL = window.SEVERITYAI_TJS_URL || 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+// The library is served with the app; the CDN is only a fallback (for example when index.html is opened alone).
+const TJS_BASES = [new URL('vendor/transformers-3.8.1/', document.baseURI).href,
+  'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/'];
+const ORT_FILES = ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'];
 const SAM_ID = 'Xenova/slimsam-77-uniform';
+const SAMPLE = 'sample-leaf', AI_KEY = 'severityai-uses-ai';
+const usesAI = () => { try { return localStorage.getItem(AI_KEY) === '1'; } catch (e) { return false; } };
 let SAM = null, SAMdev = '', aiRemove = false, decoding = false, redecode = false;
 
 function splashStatus(t) { const e = $('splashStatus'); if (e) e.textContent = t; }
@@ -450,12 +457,47 @@ function aiFail(err) {
   aiStatus(`The AI model failed: ${msg}. It needs internet and does not run inside the Claude preview. Use "By color".`);
 }
 
+const isNetworkError = (e) => /fetch|network|load failed|importing a module/i.test(String(e && e.message || e));
+// phones drop connections: try a download up to three times before giving up
+async function retry(fn) {
+  for (let n = 0; ; n++) {
+    try { return await fn(n); }
+    catch (e) {
+      if (n === 2 || !isNetworkError(e)) throw e;
+      console.warn('Download failed, trying again', e);
+      await new Promise((r) => setTimeout(r, 1000 * (n + 1)));
+    }
+  }
+}
+async function importLibrary() {
+  let err;
+  for (const base of TJS_BASES) {
+    try {
+      // some browsers remember a failed import, so each new attempt uses a new address
+      const T = await retry((n) => import(`${base}transformers.min.js${n ? `?retry=${n}` : ''}`));
+      // ONNX Runtime cannot recover from a failed download of its own files: get them into the cache first
+      for (const f of ORT_FILES) {
+        await retry(async () => {
+          const res = await fetch(base + f);
+          if (!res.ok) throw new Error(`Failed to fetch ${f} (${res.status})`);
+          await res.arrayBuffer();
+        });
+      }
+      T.env.backends.onnx.wasm.wasmPaths = base;
+      return T;
+    } catch (e) { console.warn('AI library unavailable at', base, e); err = err || e; }
+  }
+  throw err;
+}
+
 function loadSam() {
   if (SAM) return SAM;
   SAM = (async () => {
     aiStatus('Loading AI model…', true);
-    const T = await import(TJS_URL);
+    const T = await importLibrary();
     T.env.allowLocalModels = false;
+    // up to 4 processor threads (the default would use only half of the processors)
+    try { if (self.crossOriginIsolated) T.env.backends.onnx.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 1); } catch (e) { }
     // run the WebAssembly model in a background worker, so the page stays responsive
     const useWorker = !/[?&]worker=off\b/.test(location.search);    // ?worker=off: compare without the worker
     try { T.env.backends.onnx.wasm.proxy = useWorker; } catch (e) { }
@@ -469,9 +511,10 @@ function loadSam() {
     const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
     const dev = navigator.gpu && !mobile ? 'webgpu' : 'wasm';
     SAMdev = dev;
-    const load = (device) => T.SamModel.from_pretrained(SAM_ID, { device, progress_callback });
+    const load = (device) => retry(() => T.SamModel.from_pretrained(SAM_ID, { device, progress_callback }));
     try { model = await load(dev); }
     catch (e) {
+      if (dev === 'wasm' && isNetworkError(e)) throw e;
       console.warn('SAM load failed, retrying', e);
       if (dev === 'wasm') {
         // the background worker may be unavailable in this browser: run on the main thread instead
@@ -487,7 +530,7 @@ function loadSam() {
       const threads = self.crossOriginIsolated ? (w.numThreads || Math.min(4, Math.ceil((navigator.hardwareConcurrency || 1) / 2))) : 1;
       SAMdev = `wasm${w.proxy ? ', background' : ''}, ${threads} thread${threads > 1 ? 's' : ''}`;
     }
-    const processor = await T.AutoProcessor.from_pretrained(SAM_ID);
+    const processor = await retry(() => T.AutoProcessor.from_pretrained(SAM_ID));
     return { T, model, processor };
   })();
   SAM.catch(() => { SAM = null; });
@@ -495,18 +538,24 @@ function loadSam() {
 }
 
 // Image embedding: computed once per image (the slow part), then each tap is fast.
-async function embed() {
+// Every caller shares the same run: a second analysis of the photo would only make all of them wait longer.
+function embed() {
+  const ai = S.ai;
+  if (!ai.job) { ai.job = analyze(ai); ai.job.catch(() => { ai.job = null; }); }
+  return ai.job;
+}
+async function analyze(ai) {
   const { T, model, processor } = await loadSam();
-  if (S.ai.emb) return;
-  const token = S.ai.token;
+  if (ai !== S.ai) return;                      // a new image was loaded meanwhile
   aiStatus('Analyzing image… (once per photo; can take 10–30 s on a phone)', true);
   await repaint();
   const tA = performance.now();
   const rgb = new Uint8ClampedArray(S.N * 3);
   for (let i = 0, j = 0; i < S.N; i++, j += 4) { rgb[i * 3] = S.rgb[j]; rgb[i * 3 + 1] = S.rgb[j + 1]; rgb[i * 3 + 2] = S.rgb[j + 2]; }
   const inputs = await processor(new T.RawImage(rgb, S.W, S.H, 3));
+  if (ai !== S.ai) return;
   const emb = await model.get_image_embeddings(inputs);
-  if (token !== S.ai.token) return;             // a new image was loaded meanwhile
+  if (ai !== S.ai) return;
   S.ai.inputs = inputs; S.ai.emb = emb;
   S.ai.analysis = `analysis ${((performance.now() - tA) / 1000).toFixed(1)} s, ${SAMdev}`;
   console.log('SeverityAI', S.ai.analysis);
@@ -573,6 +622,7 @@ function setLeafMode(mode) {
   $('mAI').setAttribute('aria-pressed', String(mode === 'ai'));
   setStep(1); update();
   if (mode === 'ai') {
+    try { localStorage.setItem(AI_KEY, '1'); } catch (e) { }
     if (!S.ai.emb) aiStatus(SAM ? 'Preparing…' : 'Loading AI model…', true);
     embed().catch(aiFail);
   }
@@ -753,7 +803,7 @@ loadSam().then(
 );
 
 // open mid-use on the sample: background and one lesion already tapped
-setImage(sample(), 'sample-leaf');
+setImage(sample(), SAMPLE);
 addSeed(40, 40);
 computeLeaf();
 setStep(2);
