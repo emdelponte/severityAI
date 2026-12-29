@@ -3,8 +3,8 @@
 A minimal, phone-first web app to estimate plant disease severity from a leaf image,
 part of the TraineR2 family.
 
-After the splash screen the app opens empty, with a short guide (photograph one leaf on a
-plain contrasting background, select the leaf, tap the lesions) and a **See an example** link
+After the splash screen the app opens empty, with a short guide (photograph the target
+plant organ in the foreground, on any background, select the leaf, tap the lesions) and a **See an example** link
 that loads a real leaf photo, unmarked, to practise on. That photo has a busy background, so
 it opens with AI leaf selection on; your own photos still start with selection by color.
 
