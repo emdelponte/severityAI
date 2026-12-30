@@ -36,5 +36,13 @@ Saved measurements stay in the browser and can be copied as CSV
 The app is `index.html` plus `vendor/`, which holds Transformers.js 3.8.1 and its ONNX Runtime
 files (copied unmodified from the npm package `@huggingface/transformers`), so the AI library
 loads from the app's own site. If they are missing, the app falls back to the jsDelivr CDN.
-Downloads that fail are retried. Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
+Downloads that fail are retried.
+
+On the site the app can be installed on a phone or computer (`manifest.webmanifest`, `icons/`), and
+`sw.js` keeps it on the device. After one visit with internet, once it says "Ready to use offline",
+it opens and works with no connection, AI selection included. A new file that the app uses must be added to
+`FILES` in `sw.js`. Fonts in `fonts/`: Inter and Space Grotesk (SIL OFL license).
+`npm test` checks all this with Playwright (the first run downloads the model, about 14 MB).
+
+Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
 Settings → Pages → Deploy from a branch → `main`, `/ (root)`.

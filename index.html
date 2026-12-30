@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SeverityAI</title>
 <meta name="claude:search" content="SeverityAI is a minimal phone-first tool for estimating plant disease severity from a leaf photo. The user uploads an image, taps the background to separate the whole leaf, then taps lesions to select them by color with a live threshold, and reads severity as lesion pixels over leaf pixels. It resembles a magic-wand color selection tool with a two-step workflow and a saved list of measurements.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<meta name="theme-color" content="#0f1210">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
+@font-face{font-family:Inter;font-weight:400 600;font-display:swap;src:url(fonts/inter.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:500 700;font-display:swap;src:url(fonts/space-grotesk.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:light-dark(#f6f6f3,#0f1210);--panel:light-dark(#ffffff,#181c19);--ink:light-dark(#111412,#eef1ee);--mute:light-dark(#5d645f,#9aa39d);--line:light-dark(#e2e4df,#2a302c);--leaf:light-dark(#256b3e,#5fc27f);--rust:#e2711d;--hot:#ff2fb3}
 :root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark} /* always dark */
 *{box-sizing:border-box;min-width:0}
@@ -127,6 +131,9 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
       <label class="btn" for="file">Upload</label>
     </div>
     <button id="demo">See an example</button>
+    <button id="install" hidden>Install on this device</button>
+    <p class="note" id="iosTip" hidden>To install on an iPhone: open in Safari, tap Share, then "Add to Home Screen".</p>
+    <p class="note" id="offline" hidden>✓ Ready to use offline on this device.</p>
     <p class="note">Images never leave your phone.</p>
   </div>
   <div id="vp"><div id="stage"><canvas id="base"></canvas><canvas id="ov"></canvas></div><button id="outl" aria-pressed="false" title="Show lesions as outlines">Outline lesions</button><button id="eye" title="Hold to see the original">Hold: original</button></div>
@@ -480,7 +487,7 @@ const repaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(
 function aiFail(err) {
   console.warn(err);
   const msg = String(err && err.message || err).slice(0, 160);
-  aiStatus(`The AI model failed: ${msg}. It needs internet and does not run inside the Claude preview. Use "By color".`);
+  aiStatus(`The AI model failed: ${msg}. It needs internet the first time and does not run inside the Claude preview. Use "By color".`);
 }
 
 const isNetworkError = (e) => /fetch|network|load failed|importing a module/i.test(String(e && e.message || e));
@@ -496,6 +503,7 @@ async function retry(fn) {
   }
 }
 async function importLibrary() {
+  await swReady;
   let err;
   for (const base of TJS_BASES) {
     try {
@@ -805,8 +813,39 @@ $('enter').onclick = () => {
   $('splash').classList.add('out');
   setTimeout(() => { $('splash').hidden = true; }, 400);
 };
+// ---------- installing and working offline ----------
+const hasSW = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && self.top === self;
+// On the first visit, wait (5 s at most) until sw.js is in charge: it stores the AI library as it
+// downloads, so those 21 MB come only once.
+const swReady = !hasSW || navigator.serviceWorker.controller ? Promise.resolve() : new Promise((ok) => {
+  navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true });
+  setTimeout(ok, 5000);
+});
+// Say "offline" only when everything is really on the device: the library, and the weights that Transformers.js stores by itself.
+async function keepOffline() {
+  if (!hasSW) return;
+  try {
+    await navigator.serviceWorker.ready;
+    const lib = await caches.open('severityai-lib-3.8.1');      // the same name as in sw.js
+    for (const f of ['transformers.min.js', ...ORT_FILES]) if (!await lib.match(TJS_BASES[0] + f)) await lib.add(TJS_BASES[0] + f);
+    const kept = (await (await caches.open('transformers-cache')).keys()).filter((q) => q.url.includes(SAM_ID) && q.url.endsWith('.onnx'));
+    if (kept.length < 2) return;                                // image encoder and mask decoder
+    splashStatus('Ready to use offline'); $('offline').hidden = false;
+    navigator.storage?.persist?.().catch(() => { });            // ask the browser not to clear it when space runs low
+  } catch (e) { console.warn('Offline copy not stored', e); }
+}
+if (hasSW) {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn(e));
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let ask = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; $('install').hidden = false; });
+  addEventListener('appinstalled', () => { ask = null; $('install').hidden = true; });
+  $('install').onclick = async () => { if (!ask) return; const a = ask; ask = null; $('install').hidden = true; a.prompt(); await a.userChoice; };
+  $('iosTip').hidden = installed || !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+}
+
 loadSam().then(
-  () => { splashStatus('AI model ready'); if (S.leafMode === 'ai' && !S.ai.emb) embed().catch(aiFail); },
+  () => { splashStatus('AI model ready'); if (S.leafMode === 'ai' && !S.ai.emb) embed().catch(aiFail); keepOffline(); },
   () => splashStatus('AI model unavailable here; selection by color works')
 );
 

@@ -1,0 +1,7 @@
+{
+  "name": "severityai",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Plant disease severity from a leaf photo, in the browser",
+  "scripts": { "test": "node test/offline.js" }
+}
