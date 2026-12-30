@@ -6,7 +6,7 @@
 <title>SeverityAI</title>
 <meta name="claude:search" content="SeverityAI is a minimal phone-first tool for estimating plant disease severity from a leaf photo. The user uploads an image, taps the background to separate the whole leaf, then taps lesions to select them by color with a live threshold, and reads severity as lesion pixels over leaf pixels. It resembles a magic-wand color selection tool with a two-step workflow and a saved list of measurements.">
 <meta name="theme-color" content="#0f1210">
-<meta name="version" content="1.1.0"> <!-- raise it on every change that goes online, here and in package.json -->
+<meta name="version" content="1.2.0"> <!-- raise it on every change that goes online, here and in package.json -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -35,7 +35,11 @@ button:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px soli
 #splash h2 b{color:var(--leaf)}
 #splash p{margin:0;color:var(--mute);max-width:30ch}
 #enter{min-width:200px;min-height:52px;font-size:18px;border-radius:999px}
+.lang{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.lang button{border:0;background:none;color:var(--mute);border-radius:999px;font-size:15px}
+.lang button[aria-pressed=true]{background:var(--leaf);color:#0f1210;font-weight:600}
 #splashStatus{font-size:13px;min-height:1.4em}
+@media(max-height:640px){#splash{gap:12px;padding-bottom:64px}#splash svg{width:120px}}
 .credit{position:absolute;bottom:max(16px,env(safe-area-inset-bottom,0px));left:0;right:0;padding:0 24px;font-size:13px;color:var(--mute);letter-spacing:.01em}
 </style>
 <div id="splash" role="dialog" aria-label="SeverityAI">
@@ -50,11 +54,15 @@ button:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px soli
     <g fill="#e2711d"><circle cx="88" cy="58" r="8"/><circle cx="132" cy="102" r="10"/><circle cx="170" cy="58" r="6"/><circle cx="64" cy="100" r="5"/><circle cx="188" cy="92" r="5"/></g>
     <g fill="none" stroke="#ff2fb3" stroke-width="2"><circle cx="132" cy="102" r="14"/></g>
   </svg>
-  <h2>Severity<b>AI</b></h2>
+  <h2 translate="no">Severity<b>AI</b></h2>
   <p>Disease severity from a leaf photo: select the leaf, tap the lesions, read the percentage.</p>
+  <div class="lang" role="group" aria-label="Language" translate="no">
+    <button id="langPt" lang="pt-BR" aria-pressed="false">Português</button>
+    <button id="langEn" lang="en" aria-pressed="true">English</button>
+  </div>
   <button class="primary" id="enter">Enter</button>
-  <span class="note" id="splashStatus">Preparing the AI model…</span>
-  <small class="credit">Plant Disease Epidemiology Lab - Departamento de Fitopatologia - IDATA - UFV</small>
+  <span class="note" id="splashStatus"></span>
+  <small class="credit" translate="no">Plant Disease Epidemiology Lab - Departamento de Fitopatologia - IDATA - UFV</small>
 </div>
 
 <style>
@@ -62,6 +70,7 @@ button:focus-visible,label.btn:focus-within,input:focus-visible{outline:2px soli
 header{display:flex;align-items:center;gap:10px;padding:10px 16px 8px}
 h1{font:700 24px/1.05 "Space Grotesk",system-ui,sans-serif;margin:0;letter-spacing:-.01em;flex:1}
 h1 b{color:var(--leaf)}
+@media(max-width:379px){header{gap:6px;padding-inline:12px}h1{font-size:19px}header label.btn{padding:0 10px;font-size:14px}}
 #file,#cam{position:absolute;width:1px;height:1px;opacity:0}
 .main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 16px 16px}
 @media(min-width:900px){.main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}}
@@ -117,7 +126,7 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
 <div id="newVersion" role="status" hidden><span></span><button id="later">Later</button><button class="primary" id="renew">Update</button></div>
 <div class="app">
 <header>
-  <h1>Severity<b>AI</b></h1>
+  <h1 translate="no">Severity<b>AI</b></h1>
   <label class="btn" for="cam">Take photo<input id="cam" type="file" accept="image/*" capture="environment"></label>
   <label class="btn primary" for="file">Upload<input id="file" type="file" accept="image/*"></label>
 </header>
@@ -174,7 +183,7 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
     </div>
   </details>
   <details id="saved">
-    <summary id="savedSum">Saved (0)</summary>
+    <summary id="savedSum"></summary>
     <div class="in">
       <table><tbody id="list"></tbody></table>
       <div class="row"><button id="copy">Copy CSV</button><button id="clearList">Clear</button></div>
@@ -182,7 +191,7 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
   </details>
 </section>
 </div>
-<footer class="foot">Plant Disease Epidemiology Lab - Departamento de Fitopatologia - IDATA - UFV<br><span id="version"></span></footer>
+<footer class="foot" translate="no">Plant Disease Epidemiology Lab - Departamento de Fitopatologia - IDATA - UFV<br><span id="version"></span></footer>
 </div>
 
 <script>
@@ -191,6 +200,76 @@ const $ = (id) => document.getElementById(id);
 const vp = $('vp'), stage = $('stage'), base = $('base'), ov = $('ov');
 const bctx = base.getContext('2d', { willReadFrequently: true }), octx = ov.getContext('2d');
 const MAXDIM = 1200;   // the AI model works at 1024 px, so larger images only slow things down
+
+// ---------- language ----------
+// The English text is the key: tr('Next') gives 'Próximo' when the app is in Portuguese. Every text the user sees needs
+// a line here (npm test fails otherwise). Text in the HTML is translated by itself, except inside translate="no".
+const PT = {
+  'SeverityAI': 'SeverityAI', 'Language': 'Idioma',
+  'Disease severity from a leaf photo: select the leaf, tap the lesions, read the percentage.': 'Severidade de doenças a partir da foto de uma folha: selecione a folha, toque nas lesões e leia a porcentagem.',
+  'Enter': 'Entrar',
+  'Preparing the AI model…': 'Preparando o modelo de IA…', 'Preparing the AI model… {p}%': 'Preparando o modelo de IA… {p}%',
+  'AI model ready': 'Modelo de IA pronto', 'Ready to use offline': 'Pronto para usar sem internet',
+  'AI model unavailable here; selection by color works': 'Modelo de IA indisponível aqui; a seleção por cor funciona',
+  'New version available ({v})': 'Nova versão disponível ({v})', 'Later': 'Depois', 'Update': 'Atualizar', 'Version {v}': 'Versão {v}',
+  'Take photo': 'Tirar foto', 'Upload': 'Abrir foto', 'Image': 'Imagem',
+  'Take a photo or upload an image of a leaf': 'Tire uma foto ou abra a imagem de uma folha',
+  'Photograph the target plant organ, such as a leaf, in the foreground. Any background works, plain or complex.': 'Fotografe o órgão da planta que quer avaliar, como uma folha, em primeiro plano. Qualquer fundo serve, simples ou complexo.',
+  'Leaf:': 'Folha:', 'Lesions:': 'Lesões:',
+  'tap the background and slide until only the leaf is clear. If the background is complex, choose AI and tap the leaf.': 'toque no fundo e deslize até que só a folha fique clara. Se o fundo for complexo, escolha IA e toque na folha.',
+  'tap a lesion and slide until the pink covers the lesions. Read the severity (%).': 'toque em uma lesão e deslize até o rosa cobrir as lesões. Leia a severidade (%).',
+  'See an example': 'Ver um exemplo', 'Install on this device': 'Instalar neste aparelho',
+  'To install on an iPhone: open in Safari, tap Share, then "Add to Home Screen".': 'Para instalar no iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".',
+  '✓ Ready to use offline on this device.': '✓ Pronto para usar sem internet neste aparelho.',
+  'Images never leave your phone.': 'As imagens nunca saem do seu aparelho.',
+  'Outline lesions': 'Contornar lesões', 'Show lesions as outlines': 'Mostrar as lesões só com o contorno',
+  'Hold: original': 'Segure: original', 'Hold to see the original': 'Segure para ver a foto original',
+  'Controls': 'Controles', 'Steps': 'Etapas', '1 Leaf': '1 Folha', '2 Lesions': '2 Lesões', 'Leaf selection': 'Seleção da folha',
+  'By color': 'Por cor', 'AI (tap the leaf)': 'IA (toque na folha)', 'Tap adds': 'Toque adiciona', 'Tap removes': 'Toque remove',
+  'Tap the background.': 'Toque no fundo.',
+  'Tap the background. Slide until only the leaf is clear.': 'Toque no fundo. Deslize até que só a folha fique clara.',
+  'Tap the leaf. Tap again to add missing parts.': 'Toque na folha. Toque de novo para adicionar partes que faltam.',
+  'Tap a lesion. Slide until pink covers the lesions.': 'Toque em uma lesão. Deslize até o rosa cobrir as lesões.',
+  'Threshold': 'Limiar', 'Undo': 'Desfazer', 'Next': 'Próximo', 'Save': 'Salvar', 'Saved': 'Salvo', 'More': 'Mais',
+  'Automatic threshold': 'Limiar automático', 'Background touches the image edges': 'O fundo toca as bordas da imagem',
+  'Lesions: only the patches I tap': 'Lesões: só as manchas que eu tocar',
+  '(color distance in CIELAB, lightness weighted half). Pinch or scroll to zoom; double-tap to fit.': '(distância de cor no CIELAB, com peso de metade para a luminosidade). Use dois dedos ou a roda do mouse para ampliar; toque duas vezes para ajustar à tela.',
+  'Saved ({n})': 'Salvos ({n})', 'Copy CSV': 'Copiar CSV', 'Copied': 'Copiado', 'Copy not allowed here': 'Não é possível copiar aqui', 'Clear': 'Limpar', 'Delete': 'Excluir',
+  'Loading image…': 'Abrindo a imagem…', 'Preparing…': 'Preparando…', 'Selecting…': 'Selecionando…',
+  'Loading AI model…': 'Carregando o modelo de IA…', 'Loading AI model… {p}% (first time only)': 'Carregando o modelo de IA… {p}% (só na primeira vez)',
+  'Analyzing image… (once per photo; can take 10–30 s on a phone)': 'Analisando a imagem… (uma vez por foto; pode levar de 10 a 30 s no celular)',
+  'analysis {s} s, {dev}': 'análise {s} s, {dev}', 'background': 'em segundo plano',
+  'Ready ({a}). Tap the leaf.': 'Pronto ({a}). Toque na folha.',
+  'Leaf: {p}% of the image (selection {s} s; {a}). Tap again to add parts.': 'Folha: {p}% da imagem (seleção {s} s; {a}). Toque de novo para adicionar partes.',
+  'The model found no leaf at that point (masks: {m}; {dev}). Tap nearer the center of the leaf, or use "By color".': 'O modelo não encontrou uma folha nesse ponto (máscaras: {m}; {dev}). Toque mais perto do centro da folha ou use "Por cor".',
+  'The AI model failed: {e}. It needs internet the first time and does not run inside the Claude preview. Use "By color".': 'O modelo de IA falhou: {e}. Ele precisa de internet na primeira vez e não funciona na pré-visualização do Claude. Use "Por cor".'
+};
+const LANG_KEY = 'severityai-lang';
+let lang = 'en';
+function tr(s, vars = {}) {
+  if (lang === 'pt' && !(s in PT)) console.warn('No Portuguese for:', s);
+  return (lang === 'pt' && PT[s] || s).replace(/\{(\w+)\}/g, (m, k) => k in vars ? vars[k] : m);
+}
+const num = (x, digits) => lang === 'pt' ? x.toFixed(digits).replace('.', ',') : x.toFixed(digits);   // on screen only; the CSV always uses a point
+// the texts written in the HTML, kept in English so that the language can be switched both ways
+const pageTexts = [];
+{
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) if (/[a-z]/i.test(n.data) && !n.parentElement.closest('script,style,[translate=no]')) {
+    const [, a, s, b] = n.data.match(/^(\s*)([^]*?)(\s*)$/); pageTexts.push(() => { n.data = a + tr(s) + b; });
+  }
+  for (const at of ['title', 'aria-label']) for (const e of document.querySelectorAll(`body [${at}]`)) {
+    const s = e.getAttribute(at); pageTexts.push(() => e.setAttribute(at, tr(s)));
+  }
+}
+// The choice is on the entry screen only, so no photo is open when the language changes.
+function setLang(l) {
+  lang = l; document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
+  $('langPt').setAttribute('aria-pressed', String(l === 'pt')); $('langEn').setAttribute('aria-pressed', String(l === 'en'));
+  pageTexts.forEach((put) => put());
+  splashStatus(...splashNow); renderList(); showVersion();
+}
+for (const [id, l] of [['langPt', 'pt'], ['langEn', 'en']]) $(id).onclick = () => { setLang(l); try { localStorage.setItem(LANG_KEY, l); } catch (e) { } };
 
 // ---------- state ----------
 const S = {
@@ -241,7 +320,7 @@ function setImage(src, name) {
 
 async function loadFile(fl) {
   if (!fl || !/^image\//.test(fl.type)) return;
-  $('ins').textContent = 'Loading image…';
+  $('ins').textContent = tr('Loading image…');
   let bmp;
   try { bmp = await createImageBitmap(fl, { imageOrientation: 'from-image' }); }
   catch (err) {
@@ -402,7 +481,7 @@ const fmt = (n) => n.toLocaleString('en-US');
 function readout() {
   const sev = S.leafPx ? 100 * S.lesPx / S.leafPx : NaN;
   const ok = isFinite(sev) && S.seeds[2].length;
-  $('rSev').textContent = ok ? sev.toFixed(1) + '%' : '–';
+  $('rSev').textContent = ok ? num(sev, 1) + '%' : '–';
   $('tolv').textContent = S.tol[S.step];
 }
 
@@ -427,13 +506,13 @@ function setStep(k) {
   $('outl').hidden = k !== 2;
   ['s1', 's2'].forEach((id, i) => $(id).setAttribute('aria-pressed', String(i + 1 === k)));
   const ai = k === 1 && S.leafMode === 'ai';
-  $('ins').textContent = ai ? INS.ai : INS[k];
+  $('ins').textContent = tr(ai ? INS.ai : INS[k]);
   $('modeRow').hidden = k !== 1;
   $('aiRow').hidden = !ai;
   $('aiStatus').hidden = !ai || !$('aiStatus').textContent;
   $('tol').hidden = ai;
   $('tol').value = S.tol[k];
-  $('next').textContent = k === 1 ? 'Next' : 'Save';
+  $('next').textContent = tr(k === 1 ? 'Next' : 'Save');
   readout(); draw();
 }
 $('s1').onclick = () => setStep(1);
@@ -481,7 +560,9 @@ const SAMPLE = 'sample-leaf', AI_KEY = 'severityai-uses-ai';
 const usesAI = () => { try { return localStorage.getItem(AI_KEY) === '1'; } catch (e) { return false; } };
 let SAM = null, SAMdev = '', aiRemove = false, decoding = false, redecode = false;
 
-function splashStatus(t) { const e = $('splashStatus'); if (e) e.textContent = t; }
+let splashNow = ['Preparing the AI model…'];          // kept to say it again in the other language
+function splashStatus(...now) { splashNow = now; $('splashStatus').textContent = tr(...now); }
+const devText = () => SAMdev.replace('background', tr('background'));
 function aiStatus(t, busy) {
   const e = $('aiStatus');
   e.textContent = t; e.classList.toggle('busy', !!busy);
@@ -492,7 +573,7 @@ const repaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(
 function aiFail(err) {
   console.warn(err);
   const msg = String(err && err.message || err).slice(0, 160);
-  aiStatus(`The AI model failed: ${msg}. It needs internet the first time and does not run inside the Claude preview. Use "By color".`);
+  aiStatus(tr('The AI model failed: {e}. It needs internet the first time and does not run inside the Claude preview. Use "By color".', { e: msg }));
 }
 
 const isNetworkError = (e) => /fetch|network|load failed|importing a module/i.test(String(e && e.message || e));
@@ -532,7 +613,7 @@ async function importLibrary() {
 function loadSam() {
   if (SAM) return SAM;
   SAM = (async () => {
-    aiStatus('Loading AI model…', true);
+    aiStatus(tr('Loading AI model…'), true);
     const T = await importLibrary();
     T.env.allowLocalModels = false;
     // up to 4 processor threads (the default would use only half of the processors)
@@ -542,8 +623,8 @@ function loadSam() {
     try { T.env.backends.onnx.wasm.proxy = useWorker; } catch (e) { }
     const progress_callback = (p) => {
       if (p.status === 'progress' && p.total > 1e6) {
-        aiStatus(`Loading AI model… ${Math.round(p.progress)}% (first time only)`, true);
-        splashStatus(`Preparing the AI model… ${Math.round(p.progress)}%`);
+        aiStatus(tr('Loading AI model… {p}% (first time only)', { p: Math.round(p.progress) }), true);
+        splashStatus('Preparing the AI model… {p}%', { p: Math.round(p.progress) });
       }
     };
     let model;
@@ -586,7 +667,7 @@ function embed() {
 async function analyze(ai) {
   const { T, model, processor } = await loadSam();
   if (ai !== S.ai) return;                      // a new image was loaded meanwhile
-  aiStatus('Analyzing image… (once per photo; can take 10–30 s on a phone)', true);
+  aiStatus(tr('Analyzing image… (once per photo; can take 10–30 s on a phone)'), true);
   await repaint();
   const tA = performance.now();
   const rgb = new Uint8ClampedArray(S.N * 3);
@@ -596,9 +677,9 @@ async function analyze(ai) {
   const emb = await model.get_image_embeddings(inputs);
   if (ai !== S.ai) return;
   S.ai.inputs = inputs; S.ai.emb = emb;
-  S.ai.analysis = `analysis ${((performance.now() - tA) / 1000).toFixed(1)} s, ${SAMdev}`;
+  S.ai.analysis = tr('analysis {s} s, {dev}', { s: num((performance.now() - tA) / 1000, 1), dev: devText() });
   console.log('SeverityAI', S.ai.analysis);
-  aiStatus(S.ai.pts.length ? 'Selecting…' : `Ready (${S.ai.analysis}). Tap the leaf.`, S.ai.pts.length > 0);
+  aiStatus(S.ai.pts.length ? tr('Selecting…') : tr('Ready ({a}). Tap the leaf.', { a: S.ai.analysis }), S.ai.pts.length > 0);
 }
 
 async function decode() {
@@ -611,7 +692,7 @@ async function decode() {
       await embed();
       if (!S.ai.emb) continue;
       const { T, model, processor } = await loadSam();
-      aiStatus('Selecting…', true);
+      aiStatus(tr('Selecting…'), true);
       await repaint();
       const token = S.ai.token, pts = S.ai.pts.slice();
       const rs = S.ai.inputs.reshaped_input_sizes[0];   // [height, width] of the resized image
@@ -631,7 +712,7 @@ async function decode() {
       console.log('SeverityAI SAM', { device: SAMdev, scores: Array.from(sc), coverage: cov, dims: masks[0].dims, best });
       if (best < 0) {
         S.ai.mask = null; update();
-        aiStatus(`The model found no leaf at that point (masks: ${cov.map((c) => Math.round(c * 100) + '%').join(', ')}; ${SAMdev}). Tap nearer the center of the leaf, or use "By color".`);
+        aiStatus(tr('The model found no leaf at that point (masks: {m}; {dev}). Tap nearer the center of the leaf, or use "By color".', { m: cov.map((c) => Math.round(c * 100) + '%').join(', '), dev: devText() }));
         continue;
       }
       const m = new Uint8Array(S.N), off = best * S.N;
@@ -639,7 +720,7 @@ async function decode() {
       fillHoles(m); dropSpecks(m);
       S.ai.mask = m;
       let c = 0; for (let i = 0; i < S.N; i++) c += m[i];
-      aiStatus(`Leaf: ${Math.round(100 * c / S.N)}% of the image (selection ${((performance.now() - t0) / 1000).toFixed(1)} s; ${S.ai.analysis}). Tap again to add parts.`);
+      aiStatus(tr('Leaf: {p}% of the image (selection {s} s; {a}). Tap again to add parts.', { p: Math.round(100 * c / S.N), s: num((performance.now() - t0) / 1000, 1), a: S.ai.analysis }));
       update();
     } while (redecode);
   } finally { decoding = false; }
@@ -663,7 +744,7 @@ function setLeafMode(mode, byUser = true) {
   setStep(1); update();
   if (mode === 'ai') {
     if (byUser) try { localStorage.setItem(AI_KEY, '1'); } catch (e) { }
-    if (!S.ai.emb) aiStatus(SAM ? 'Preparing…' : 'Loading AI model…', true);
+    if (!S.ai.emb) aiStatus(tr(SAM ? 'Preparing…' : 'Loading AI model…'), true);
     embed().catch(aiFail);
   }
 }
@@ -672,7 +753,7 @@ $('mAI').onclick = () => setLeafMode('ai');
 $('aiSign').onclick = () => {
   aiRemove = !aiRemove;
   $('aiSign').setAttribute('aria-pressed', String(aiRemove));
-  $('aiSign').textContent = aiRemove ? 'Tap removes' : 'Tap adds';
+  $('aiSign').textContent = tr(aiRemove ? 'Tap removes' : 'Tap adds');
 };
 
 // ---------- layout, zoom, pan, taps ----------
@@ -767,8 +848,8 @@ try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (err) { list
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err) { } };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function renderList() {
-  $('savedSum').textContent = `Saved (${list.length})`;
-  $('list').innerHTML = list.map((r, i) => `<tr><td>${esc(r.name)}</td><td class="n">${r.sev.toFixed(2)}%</td><td class="n"><button data-d="${i}" aria-label="Delete">×</button></td></tr>`).join('');
+  $('savedSum').textContent = tr('Saved ({n})', { n: list.length });
+  $('list').innerHTML = list.map((r, i) => `<tr><td>${esc(r.name)}</td><td class="n">${num(r.sev, 2)}%</td><td class="n"><button data-d="${i}" aria-label="${tr('Delete')}">×</button></td></tr>`).join('');
 }
 function save() {
   if (!S.leafPx || !S.seeds[2].length) return;
@@ -780,7 +861,7 @@ function save() {
     time: `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}`
   });
   store(); renderList();
-  $('next').textContent = 'Saved'; setTimeout(() => { $('next').textContent = S.step === 1 ? 'Next' : 'Save'; }, 1200);
+  $('next').textContent = tr('Saved'); setTimeout(() => { $('next').textContent = tr(S.step === 1 ? 'Next' : 'Save'); }, 1200);
 }
 $('list').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-d]'); if (!b) return;
@@ -791,11 +872,10 @@ $('copy').onclick = async () => {
   const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
   const csv = ['sample,leaf_px,lesion_px,severity_pct,leaf_method,bg_threshold,lesion_threshold,time']
     .concat(list.map((r) => [q(r.name), r.leaf_px, r.lesion_px, r.sev.toFixed(3), r.leaf_method || 'color', r.bg_threshold, r.lesion_threshold, q(r.time)].join(','))).join('\n');
-  try { await navigator.clipboard.writeText(csv); $('copy').textContent = 'Copied'; }
-  catch (err) { $('copy').textContent = 'Copy not allowed here'; }
-  setTimeout(() => { $('copy').textContent = 'Copy CSV'; }, 1500);
+  try { await navigator.clipboard.writeText(csv); $('copy').textContent = tr('Copied'); }
+  catch (err) { $('copy').textContent = tr('Copy not allowed here'); }
+  setTimeout(() => { $('copy').textContent = tr('Copy CSV'); }, 1500);
 };
-renderList();
 
 // ---------- empty state: no image yet ----------
 function emptyState() {
@@ -820,7 +900,7 @@ $('enter').onclick = () => {
 };
 // ---------- installing and working offline ----------
 const VERSION = document.querySelector('meta[name=version]').content;
-$('version').textContent = `Version ${VERSION}`;
+const showVersion = () => { $('version').textContent = tr('Version {v}', { v: VERSION }); };
 const hasSW = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol) && self.top === self;
 // On the first visit, wait (5 s at most) until sw.js is in charge: it stores the AI library as it
 // downloads, so those 21 MB come only once.
@@ -852,7 +932,7 @@ async function checkVersion() {
     const a = await fetch('./?check'); if (!a.ok) return;
     const v = new DOMParser().parseFromString(await a.text(), 'text/html').querySelector('meta[name=version]')?.content;
     if (!v || v === VERSION || v === putOff) return;
-    $('newVersion').querySelector('span').textContent = `New version available (${v})`;
+    $('newVersion').querySelector('span').textContent = tr('New version available ({v})', { v });
     $('newVersion').hidden = false;
     $('later').onclick = () => { putOff = v; $('newVersion').hidden = true; };
   } catch (e) { checkedAt = 0; }                                // no connection: try again next time
@@ -869,6 +949,10 @@ if (hasSW) {
   $('install').onclick = async () => { if (!ask) return; const a = ask; ask = null; $('install').hidden = true; a.prompt(); await a.userChoice; };
   $('iosTip').hidden = installed || !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 }
+
+// the language chosen before on this device, otherwise the one of the phone or browser
+let chosen = null; try { chosen = localStorage.getItem(LANG_KEY); } catch (e) { }
+setLang(chosen === 'pt' || chosen === 'en' ? chosen : /^pt\b/i.test(navigator.language) ? 'pt' : 'en');
 
 loadSam().then(
   () => { splashStatus('AI model ready'); if (S.leafMode === 'ai' && !S.ai.emb) embed().catch(aiFail); keepOffline(); },
