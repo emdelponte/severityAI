@@ -42,6 +42,8 @@ On the site the app can be installed on a phone or computer (`manifest.webmanife
 `sw.js` keeps it on the device. After one visit with internet, once it says "Ready to use offline",
 it opens and works with no connection, AI selection included. A new file that the app uses must be added to
 `FILES` in `sw.js`. Fonts in `fonts/`: Inter and Space Grotesk (SIL OFL license).
+The version number is in the footer. Raise it in `index.html` (`<meta name="version">`) and `package.json` on
+every change that goes online: an open app compares it with the site's and offers to update.
 `npm test` checks all this with Playwright (the first run downloads the model, about 14 MB).
 
 Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
