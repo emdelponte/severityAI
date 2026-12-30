@@ -27,6 +27,14 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
+  if (url.search === '?check') {                      // the open page asks which version is online: only the network can tell
+    e.respondWith((async () => {
+      const a = await fetch('./', { cache: 'no-cache' });
+      if (a.ok && a.type === 'basic' && !a.redirected) await (await caches.open(APP)).put('./', a.clone());
+      return a;
+    })());
+    return;
+  }
   const key = r.mode === 'navigate' ? './' : r;       // every way of opening the page is the same page
   const fresh = fetch(r, { cache: 'no-cache' }).then(async (a) => {
     if (a.ok && a.type === 'basic' && !a.redirected) await (await caches.open(APP)).put(key, a.clone());

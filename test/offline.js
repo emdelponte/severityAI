@@ -2,6 +2,7 @@
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), MODEL = path.join(__dirname, '.model'), HF = 'https://huggingface.co/';
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const VERSION = require('../package.json').version;
 let failed = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'}  ${n}${got === undefined ? '' : `  (${got})`}`); if (!ok) failed++; };
 function modelFile(url) {                              // downloaded once with curl, then reused
   const f = path.join(MODEL, url.slice(HF.length).split('?')[0].replace(/\//g, '_'));
@@ -9,12 +10,13 @@ function modelFile(url) {                              // downloaded once with c
   return fs.readFileSync(f);
 }
 (async () => {
-  let title = null, stall = false; const served = [];  // title: a newer version; stall: a network that never answers
-  const srv = http.createServer((q, a) => {
+  let title = null, stall = false, slow = 0, version = VERSION; const served = [];  // title: a newer version; stall: a network that never answers
+  const srv = http.createServer(async (q, a) => {
     if (stall) return;
+    if (slow) await new Promise((ok) => setTimeout(ok, slow));
     const u = q.url.split('?')[0], f = path.join(ROOT, u === '/' ? 'index.html' : u); served.push(u);
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); }
-    let b = fs.readFileSync(f); if (f.endsWith('index.html')) b = Buffer.from(b.toString().replace('<title>SeverityAI', '<title>' + (title || 'SeverityAI')).replace('T.env.allowLocalModels = false;', `$& T.env.remoteHost = '${hfUrl}';`));
+    let b = fs.readFileSync(f); if (f.endsWith('index.html')) b = Buffer.from(b.toString().replace('<title>SeverityAI', '<title>' + (title || 'SeverityAI')).replace(/(<meta name="version" content=")[^"]+/, '$1' + version).replace('T.env.allowLocalModels = false;', `$& T.env.remoteHost = '${hfUrl}';`));
     const h = { 'Content-Type': TYPE[path.extname(f)] || 'text/plain', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' };   // as in _headers
     if (u.startsWith('/vendor/')) h['Cache-Control'] = 'public, max-age=31536000, immutable';
     a.writeHead(200, h); a.end(b);
@@ -35,6 +37,16 @@ function modelFile(url) {                              // downloaded once with c
   const cdp = await ctx.newCDPSession(p), e = await cdp.send('Page.getInstallabilityErrors'), m = await cdp.send('Page.getAppManifest');
   check('can be installed', !e.installabilityErrors.filter((x) => x.errorId !== 'in-incognito').length && !m.errors.length, JSON.stringify([e.installabilityErrors, m.errors]));
   title = 'New'; await p.reload(); check('a new version arrives when there is a connection', await p.title() === 'New');
+  const shown = () => p.locator('#newVersion').isVisible(), foot = () => p.textContent('#version'), back = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  check('shows the version of package.json', await foot() === 'Version ' + VERSION, await foot());
+  await p.waitForTimeout(1000); check('offers no update when there is none', !await shown());
+  version = '8.0.0'; await p.clock.install(); await p.clock.fastForward(70000); await back();
+  await p.waitForSelector('#newVersion:not([hidden])', { timeout: 5000 }).catch(() => { }); check('an app left open offers the new version', await shown(), await p.textContent('#newVersion span'));
+  if (process.env.SHOT) { await p.click('#enter'); await p.clock.fastForward(1000); await p.screenshot({ path: process.env.SHOT.replace('.png', '-new.png') }); }
+  await p.click('#renew'); await p.waitForFunction(() => document.querySelector('#version')?.textContent === 'Version 8.0.0', null, { timeout: 10000 }).catch(() => { }); check('and Update opens it', await foot() === 'Version 8.0.0' && !await shown(), await foot());
+  await p.waitForTimeout(500); version = '9.0.0'; slow = 4500; await p.goto(url, { waitUntil: 'domcontentloaded' }); const first = await foot();
+  await p.waitForSelector('#newVersion:not([hidden])', { timeout: 15000 }).catch(() => { }); check('with a weak signal opens the stored version, then offers the new one', first === 'Version 8.0.0' && await shown(), first);
+  slow = 0; await p.reload();
   await p.waitForTimeout(500); stall = true; let t = Date.now(); await p.reload({ waitUntil: 'domcontentloaded' }); t = Date.now() - t;
   check('opens from the device when the signal is too weak', await p.title() === 'New' && t < 6000, t + ' ms');
   for (const s of [srv, hf]) { s.closeAllConnections(); s.close(); } await p.close();
