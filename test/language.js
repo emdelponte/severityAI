@@ -31,6 +31,12 @@ let failed = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FA
     await p.click('#mColor'); await p.waitForTimeout(100);
     const tap = async (x, y) => { const r = await p.locator('#vp').boundingBox(); await p.mouse.click(r.x + r.width * x, r.y + r.height * y); await p.waitForTimeout(700); };
     await tap(.05, .05); await shot(p, name + '-3-folha'); await p.click('#next'); await tap(.5, .5);
+    const under = await p.evaluate(() => { const y = document.querySelector('#vp').getBoundingClientRect().bottom; return ['outl', 'eye'].every((id) => document.getElementById(id).getBoundingClientRect().top >= y); });
+    // the lesions are drawn over the photo, disappear while "original" is held and come back
+    const drawn = () => p.evaluate(() => { const c = document.querySelector('#ov'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v); });
+    const seen = [await drawn()], r = await p.locator('#eye').boundingBox(); await p.mouse.move(r.x + 20, r.y + 20); await p.mouse.down(); seen.push(await drawn()); await p.mouse.up(); seen.push(await drawn());
+    await p.click('#outl'); await shot(p, name + '-5-contorno'); await p.click('#outl');
+    check(name + ': the view buttons are under the photo and work', under && seen.join() === 'true,false,true', seen.join());
     await p.click('#more summary'); await shot(p, name + '-4-lesoes'); const over = Math.max(guide, await wide(p));
     const sev = await p.textContent('#rSev'); await p.click('#next'); await p.waitForTimeout(1300); await p.click('#saved summary'); await p.click('#copy'); await p.waitForTimeout(100);
     return { fail, over, sev, row: await p.textContent('#list'), sum: await p.textContent('#savedSum'), ins: await p.textContent('#ins'), csv: await p.evaluate(() => navigator.clipboard.readText()) };

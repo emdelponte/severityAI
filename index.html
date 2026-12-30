@@ -77,9 +77,10 @@ h1 b{color:var(--leaf)}
 #vp{position:relative;overflow:hidden;touch-action:none;border-radius:16px;background:light-dark(#e6e8e3,#1b1f1c);margin:0 auto;cursor:crosshair}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}
 #stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
-#eye,#outl{position:absolute;bottom:8px;min-height:36px;padding:0 12px;font-size:14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;border:2px solid transparent;z-index:2}
-#eye{right:8px}#outl{left:8px}
-#outl[aria-pressed=true]{border-color:var(--hot);color:var(--hot);background:rgba(0,0,0,.7)}
+#view{justify-content:center;margin-top:8px}
+#view button{max-width:220px;font-size:15px;white-space:nowrap}
+#eye{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#outl[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
 .sev{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:10px}
 .sev strong{font:700 44px/1 "Space Grotesk",system-ui,sans-serif;color:var(--rust);font-variant-numeric:tabular-nums}
 .sev span{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -150,7 +151,8 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
     <p class="note" id="offline" hidden>✓ Ready to use offline on this device.</p>
     <p class="note">Images never leave your phone.</p>
   </div>
-  <div id="vp"><div id="stage"><canvas id="base"></canvas><canvas id="ov"></canvas></div><button id="outl" aria-pressed="false" title="Show lesions as outlines">Outline lesions</button><button id="eye" title="Hold to see the original">Hold: original</button></div>
+  <div id="vp"><div id="stage"><canvas id="base"></canvas><canvas id="ov"></canvas></div></div>
+  <div class="row" id="view"><button id="outl" aria-pressed="false" title="Show lesions as outlines">Outline lesions</button><button id="eye" title="Hold to see the original">Hold: original</button></div>
   <div class="sev" id="sevRow"><strong id="rSev">–</strong></div>
 </section>
 
@@ -785,7 +787,6 @@ vp.addEventListener('wheel', (e) => {
 
 const ptrs = new Map(); let gest = null, lastTap = null;
 vp.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button')) return;   // buttons over the image are not taps on it
   vp.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 1) gest = { x0: e.clientX, y0: e.clientY, tx0: tx, ty0: ty, moved: false, multi: false };
@@ -881,7 +882,7 @@ $('copy').onclick = async () => {
 function emptyState() {
   const none = !S.W;
   $('ph').hidden = !none;
-  $('vp').hidden = $('sevRow').hidden = $('panel').hidden = none;
+  $('vp').hidden = $('view').hidden = $('sevRow').hidden = $('panel').hidden = none;
   document.querySelector('.main').classList.toggle('empty', none);
 }
 // The example photo opens unmarked, at step 1, so the user can practise on it.
