@@ -41,13 +41,18 @@ Downloads that fail are retried.
 On the site the app can be installed on a phone or computer (`manifest.webmanifest`, `icons/`), and
 `sw.js` keeps it on the device. After one visit with internet, once it says "Ready to use offline",
 it opens and works with no connection, AI selection included. A new file that the app uses must be added to
-`FILES` in `sw.js`. Fonts in `fonts/`: Inter and Space Grotesk (SIL OFL license).
+`FILES` in `sw.js`. Fonts in `fonts/`: Inter and Space Grotesk.
+The **About the app** link in the footer opens a page written once in each language in `index.html` (`#about`).
 The interface is in Portuguese and English, chosen on the entry screen and remembered on the device; the first
 time it follows the language of the phone. The translations are the `PT` list in `index.html`, with the English text as key. The CSV is
 the same in both languages.
 The version number is in the footer. Raise it in `index.html` (`<meta name="version">`) and `package.json` on
 every change that goes online: an open app compares it with the site's and offers to update.
 `npm test` checks all this with Playwright (the first run downloads the model, about 14 MB).
+
+Third-party components and their licenses (the texts are kept beside the files): Transformers.js (Apache 2.0), ONNX Runtime
+(MIT), Inter and Space Grotesk (SIL OFL 1.1). The SlimSAM model, downloaded from Hugging Face, is Apache 2.0.
+If a component changes, update the list in the About page too.
 
 Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
 Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
