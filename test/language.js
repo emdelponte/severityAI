@@ -25,6 +25,10 @@ let failed = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FA
   async function measure(p, name) {
     await p.waitForTimeout(300); await shot(p, name + '-1-entrada'); await p.click('#enter'); await p.waitForTimeout(500); await shot(p, name + '-2-guia');
     const guide = await wide(p);
+    await p.click('#aboutLink'); await shot(p, name + '-6-sobre'); const page = await p.innerText('#about'), aboutWide = await p.evaluate(() => { const a = document.querySelector('#about'); return a.scrollWidth - a.clientWidth; });
+    const [mine, other] = name === 'en' ? ['About Severity', 'Sobre o'] : ['Sobre o Severity', 'About'];
+    await p.keyboard.press('Escape'); const esc = await p.isHidden('#about'); await p.click('#aboutLink'); await p.locator('#about button:visible').click();
+    check(name + ': the About page opens in one language, fits and closes', page.startsWith(mine) && !page.includes(other) && /Universidade Federal de Viçosa/.test(page) && aboutWide <= 0 && esc && await p.isHidden('#about'));
     await p.click('#demo'); await p.waitForFunction(() => severity2.W); await p.click('#aiSign');
     await p.waitForFunction(() => /failed|falhou/.test(document.querySelector('#aiStatus').textContent), null, { timeout: 60000 });
     const fail = await p.textContent('#aiStatus');

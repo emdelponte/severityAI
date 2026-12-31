@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- SeverityAI. Copyright (C) 2026 Emerson M. Del Ponte and Universidade Federal de Viçosa (UFV).
+     Free software under the GNU General Public License version 3, with no warranty: see LICENSE.
+     Source: https://github.com/emdelponte/severityAI -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6,7 +9,7 @@
 <title>SeverityAI</title>
 <meta name="claude:search" content="SeverityAI is a minimal phone-first tool for estimating plant disease severity from a leaf photo. The user uploads an image, taps the background to separate the whole leaf, then taps lesions to select them by color with a live threshold, and reads severity as lesion pixels over leaf pixels. It resembles a magic-wand color selection tool with a two-step workflow and a saved list of measurements.">
 <meta name="theme-color" content="#0f1210">
-<meta name="version" content="1.2.0"> <!-- raise it on every change that goes online, here and in package.json -->
+<meta name="version" content="1.3.0"> <!-- raise it on every change that goes online, here and in package.json -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -120,6 +123,15 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
 .main.empty{grid-template-columns:minmax(0,1fr)}
 [hidden]{display:none!important}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px max(16px,env(safe-area-inset-bottom,0px));margin-top:auto}
+.foot a{color:var(--leaf);display:inline-block;padding:10px 12px}
+#about{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:24px 16px max(24px,env(safe-area-inset-bottom,0px))}
+#about .in{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+#about h2{font:700 26px/1.15 "Space Grotesk",system-ui,sans-serif;margin:0}
+#about h2 b,#about a{color:var(--leaf)}
+#about h3{font-size:16px;margin:6px 0 0}
+#about p,#about li{margin:0;font-size:15px}
+#about ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+html[lang=en] #about [lang=pt-BR],html[lang=pt-BR] #about [lang=en]{display:none}
 #newVersion{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:60;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border-radius:16px;border:1px solid var(--leaf);background:var(--panel);box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #newVersion span{flex:1;font-size:15px}
 #later{border:0;background:none;color:var(--mute)}
@@ -193,7 +205,58 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
   </details>
 </section>
 </div>
-<footer class="foot" translate="no">Plant Disease Epidemiology Lab - Departamento de Fitopatologia - IDATA - UFV<br><span id="version"></span></footer>
+<footer class="foot"><span translate="no">Plant Disease Epidemiology Lab - Departamento de Fitopatologia - IDATA - UFV</span><br><a href="#about" id="aboutLink">About the app</a><br><span id="version" translate="no"></span></footer>
+</div>
+<!-- the page is written once in each language; setLang shows one of them through <html lang> -->
+<div id="about" hidden role="dialog" aria-modal="true" aria-label="About SeverityAI">
+  <div class="in" lang="pt-BR" translate="no">
+    <h2>Sobre o Severity<b>AI</b></h2>
+    <p>O SeverityAI mede a severidade de doenças de plantas, isto é, a porcentagem da área da folha tomada por lesões, a partir de uma foto. A folha não precisa ser arrancada.</p>
+    <h3>Um produto de pesquisa da UFV</h3>
+    <p>O aplicativo é resultado de pesquisa na Universidade Federal de Viçosa (UFV). Foi desenvolvido no Plant Disease Epidemiology Lab, do Departamento de Fitopatologia, com o Instituto de Inteligência Artificial e Computacional (IDATA). O uso é gratuito.</p>
+    <h3>Como funciona</h3>
+    <p>A folha é separada do fundo pela cor ou com inteligência artificial. As lesões são marcadas por semelhança de cor com os pontos que você toca. A severidade é o número de pixels das lesões dividido pelo número de pixels da folha.</p>
+    <p>Tudo é calculado no seu aparelho. As fotos não são enviadas a nenhum servidor, e as medições ficam no navegador até você copiá-las ou apagá-las.</p>
+    <h3>Software livre</h3>
+    <p>O SeverityAI é software livre, com licença <a target="_blank" rel="noopener" href="https://github.com/emdelponte/severityAI/blob/main/LICENSE">GNU GPL 3.0</a>: qualquer pessoa pode usar, estudar, modificar e distribuir o app, e as versões modificadas que forem distribuídas devem continuar livres. O <a target="_blank" rel="noopener" href="https://github.com/emdelponte/severityAI">código-fonte</a> está no GitHub.</p>
+    <p>© 2026 Emerson M. Del Ponte e Universidade Federal de Viçosa (UFV)</p>
+    <p>Ele foi construído com estes componentes, também de licença livre:</p>
+    <ul>
+      <li><a target="_blank" rel="noopener" href="https://github.com/czg1225/SlimSAM">SlimSAM</a>, o modelo que reconhece a folha, versão compacta do <a target="_blank" rel="noopener" href="https://github.com/facebookresearch/segment-anything">Segment Anything</a>, da Meta (Apache 2.0)</li>
+      <li><a target="_blank" rel="noopener" href="https://github.com/huggingface/transformers.js">Transformers.js</a>, da Hugging Face, que executa o modelo no navegador (Apache 2.0)</li>
+      <li><a target="_blank" rel="noopener" href="https://github.com/microsoft/onnxruntime">ONNX Runtime</a>, da Microsoft, que faz os cálculos do modelo (MIT)</li>
+      <li>Fontes <a target="_blank" rel="noopener" href="https://github.com/rsms/inter">Inter</a> e <a target="_blank" rel="noopener" href="https://github.com/floriankarsten/space-grotesk">Space Grotesk</a> (SIL OFL 1.1)</li>
+    </ul>
+    <h3>Situação</h3>
+    <p>O aplicativo é experimental e não tem garantia. Compare os resultados com medições de referência antes de usá-los em pesquisa ou em decisões de manejo.</p>
+    <h3>Contato</h3>
+    <p>Emerson M. Del Ponte, <a href="mailto:delponte@ufv.br">delponte@ufv.br</a><br>Departamento de Fitopatologia, Universidade Federal de Viçosa, Viçosa, MG</p>
+    <button class="primary">Voltar ao app</button>
+  </div>
+  <div class="in" lang="en" translate="no">
+    <h2>About Severity<b>AI</b></h2>
+    <p>SeverityAI measures plant disease severity, the percentage of the leaf area covered by lesions, from a photo. The leaf does not have to be removed from the plant.</p>
+    <h3>A research product of UFV</h3>
+    <p>The app is a result of research at the Universidade Federal de Viçosa (UFV), Brazil. It was developed in the Plant Disease Epidemiology Lab, Departamento de Fitopatologia, with the Institute of Artificial and Computational Intelligence (IDATA). It is free to use.</p>
+    <h3>How it works</h3>
+    <p>The leaf is separated from the background by color or with artificial intelligence. Lesions are marked by their color similarity to the points you tap. Severity is the number of lesion pixels divided by the number of leaf pixels.</p>
+    <p>Everything is computed on your device. Photos are not sent to any server, and measurements stay in the browser until you copy or delete them.</p>
+    <h3>Free software</h3>
+    <p>SeverityAI is free, open-source software under the <a target="_blank" rel="noopener" href="https://github.com/emdelponte/severityAI/blob/main/LICENSE">GNU GPL 3.0</a>: anyone can use, study, modify and distribute it, and modified versions that are distributed must stay free. The <a target="_blank" rel="noopener" href="https://github.com/emdelponte/severityAI">source code</a> is on GitHub.</p>
+    <p>© 2026 Emerson M. Del Ponte and Universidade Federal de Viçosa (UFV)</p>
+    <p>It was built with these components, also under free licenses:</p>
+    <ul>
+      <li><a target="_blank" rel="noopener" href="https://github.com/czg1225/SlimSAM">SlimSAM</a>, the model that recognizes the leaf, a compact version of Meta's <a target="_blank" rel="noopener" href="https://github.com/facebookresearch/segment-anything">Segment Anything</a> (Apache 2.0)</li>
+      <li><a target="_blank" rel="noopener" href="https://github.com/huggingface/transformers.js">Transformers.js</a>, by Hugging Face, which runs the model in the browser (Apache 2.0)</li>
+      <li><a target="_blank" rel="noopener" href="https://github.com/microsoft/onnxruntime">ONNX Runtime</a>, by Microsoft, which does the model's computations (MIT)</li>
+      <li><a target="_blank" rel="noopener" href="https://github.com/rsms/inter">Inter</a> and <a target="_blank" rel="noopener" href="https://github.com/floriankarsten/space-grotesk">Space Grotesk</a> fonts (SIL OFL 1.1)</li>
+    </ul>
+    <h3>Status</h3>
+    <p>The app is experimental and comes with no warranty. Compare its results with reference measurements before using them in research or management decisions.</p>
+    <h3>Contact</h3>
+    <p>Emerson M. Del Ponte, <a href="mailto:delponte@ufv.br">delponte@ufv.br</a><br>Departamento de Fitopatologia, Universidade Federal de Viçosa, Viçosa, MG, Brazil</p>
+    <button class="primary">Back to the app</button>
+  </div>
 </div>
 
 <script>
@@ -207,6 +270,7 @@ const MAXDIM = 1200;   // the AI model works at 1024 px, so larger images only s
 // The English text is the key: tr('Next') gives 'Próximo' when the app is in Portuguese. Every text the user sees needs
 // a line here (npm test fails otherwise). Text in the HTML is translated by itself, except inside translate="no".
 const PT = {
+  'About the app': 'Sobre o app', 'About SeverityAI': 'Sobre o SeverityAI',
   'SeverityAI': 'SeverityAI', 'Language': 'Idioma',
   'Disease severity from a leaf photo: select the leaf, tap the lesions, read the percentage.': 'Severidade de doenças a partir da foto de uma folha: selecione a folha, toque nas lesões e leia a porcentagem.',
   'Enter': 'Entrar',
@@ -950,6 +1014,15 @@ if (hasSW) {
   $('install').onclick = async () => { if (!ask) return; const a = ask; ask = null; $('install').hidden = true; a.prompt(); await a.userChoice; };
   $('iosTip').hidden = installed || !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 }
+
+// ---------- about ----------
+const about = (on) => {
+  $('about').hidden = !on; document.querySelector('.app').inert = on; document.body.style.overflow = on ? 'hidden' : '';
+  (on ? document.querySelector(`#about [lang="${document.documentElement.lang}"] button`) : $('aboutLink')).focus({ preventScroll: true }); $('about').scrollTop = 0;
+};
+$('aboutLink').onclick = (e) => { e.preventDefault(); about(true); };
+for (const b of document.querySelectorAll('#about button')) b.onclick = () => about(false);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('about').hidden) about(false); });
 
 // the language chosen before on this device, otherwise the one of the phone or browser
 let chosen = null; try { chosen = localStorage.getItem(LANG_KEY); } catch (e) { }
