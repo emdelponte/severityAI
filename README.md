@@ -50,9 +50,14 @@ The version number is in the footer. Raise it in `index.html` (`<meta name="vers
 every change that goes online: an open app compares it with the site's and offers to update.
 `npm test` checks all this with Playwright (the first run downloads the model, about 14 MB).
 
+Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
+Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+
+## License
+
+Copyright (C) 2026 Emerson M. Del Ponte and Universidade Federal de Viçosa (UFV).
+SeverityAI is free software under the GNU General Public License version 3 (see `LICENSE`), with no warranty.
+
 Third-party components and their licenses (the texts are kept beside the files): Transformers.js (Apache 2.0), ONNX Runtime
 (MIT), Inter and Space Grotesk (SIL OFL 1.1). The SlimSAM model, downloaded from Hugging Face, is Apache 2.0.
 If a component changes, update the list in the About page too.
-
-Publish the whole folder, not only `index.html`. To publish it with GitHub Pages:
-Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
