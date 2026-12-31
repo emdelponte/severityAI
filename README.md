@@ -42,6 +42,9 @@ On the site the app can be installed on a phone or computer (`manifest.webmanife
 `sw.js` keeps it on the device. After one visit with internet, once it says "Ready to use offline",
 it opens and works with no connection, AI selection included. A new file that the app uses must be added to
 `FILES` in `sw.js`. Fonts in `fonts/`: Inter and Space Grotesk (SIL OFL license).
+The interface is in Portuguese and English, chosen on the entry screen and remembered on the device; the first
+time it follows the language of the phone. The translations are the `PT` list in `index.html`, with the English text as key. The CSV is
+the same in both languages.
 The version number is in the footer. Raise it in `index.html` (`<meta name="version">`) and `package.json` on
 every change that goes online: an open app compares it with the site's and offers to update.
 `npm test` checks all this with Playwright (the first run downloads the model, about 14 MB).
