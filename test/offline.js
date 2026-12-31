@@ -54,7 +54,7 @@ function modelFile(url) {                              // downloaded once with c
   await q.goto(url); check('opens with no network', await q.title() === 'New');
   check('still allowed to use several processor threads', await q.evaluate(() => crossOriginIsolated));
   check('with its own lettering', await q.evaluate(async () => { await document.fonts.load('16px Inter'); await document.fonts.load('700 24px "Space Grotesk"'); return [...document.fonts].every((f) => f.status === 'loaded'); }));
-  await q.click('#enter'); await q.waitForTimeout(500); check('with the animated guide', await q.isVisible('#anim')); await q.click('#demo');
+  await q.click('#enter'); await q.waitForTimeout(500); await q.click('#tour summary'); await q.waitForSelector('#anim', { timeout: 5000 }).catch(() => { }); check('with the animated tutorial', await q.isVisible('#anim')); await q.click('#demo');
   await q.waitForFunction(() => severity2.ai.emb, null, { timeout: 30000 });
   const box = await q.locator('#vp').boundingBox(); await q.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await q.waitForFunction(() => severity2.ai.mask, null, { timeout: 60000 }).catch(() => { });

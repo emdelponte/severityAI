@@ -9,7 +9,7 @@
 <title>SeverityAI</title>
 <meta name="claude:search" content="SeverityAI is a minimal phone-first tool for estimating plant disease severity from a leaf photo. The user uploads an image, taps the background to separate the whole leaf, then taps lesions to select them by color with a live threshold, and reads severity as lesion pixels over leaf pixels. It resembles a magic-wand color selection tool with a two-step workflow and a saved list of measurements.">
 <meta name="theme-color" content="#0f1210">
-<meta name="version" content="1.4.0"> <!-- raise it on every change that goes online, here and in package.json -->
+<meta name="version" content="1.5.0"> <!-- raise it on every change that goes online, here and in package.json -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -138,9 +138,9 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
 #caps{display:grid;max-width:34ch}
 #caps p{grid-area:1/1;margin:0;font-size:16px;color:var(--ink);visibility:hidden}
 #caps p.on{visibility:visible}
-#ph details{width:100%;max-width:46ch}
+#tour{width:100%}
+#tour .in{align-items:center;gap:12px}
 #ph summary{justify-content:center;font-size:14px;color:var(--leaf);text-decoration:underline}
-#ph.anim>svg{display:none}
 .main.empty{grid-template-columns:minmax(0,1fr)}
 [hidden]{display:none!important}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px max(16px,env(safe-area-inset-bottom,0px));margin-top:auto}
@@ -169,19 +169,22 @@ html[lang=en] #about [lang=pt-BR],html[lang=pt-BR] #about [lang=en]{display:none
   <div id="ph">
     <svg viewBox="0 0 96 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 34 C24 6 68 4 90 28 C68 58 26 60 6 34Z" stroke-dasharray="5 6"/><path d="M6 34 Q48 29 90 28" stroke-linecap="round"/><circle cx="36" cy="22" r="4"/><circle cx="56" cy="42" r="5"/><circle cx="66" cy="20" r="3"/></svg>
     <strong>Take a photo or upload an image of a leaf</strong>
-    <button id="anim" aria-pressed="false" aria-label="Pause the animation of how to use the app" hidden><div><span id="ring"></span><span id="finger"></span></div><span id="pause"></span></button>
-    <div id="caps" hidden>
-      <p class="on">1. Photograph the leaf in the foreground. Any background works.</p>
-      <p>2. Choose AI and tap the leaf.</p>
-      <p>3. Tap a lesion and slide until the pink covers the lesions. Read the severity (%).</p>
-    </div>
-    <details id="steps" open>
-      <summary>Steps in writing</summary>
     <ol>
       <li>Photograph the target plant organ, such as a leaf, in the foreground. Any background works, plain or complex.</li>
       <li><b>Leaf:</b> tap the background and slide until only the leaf is clear. If the background is complex, choose AI and tap the leaf.</li>
       <li><b>Lesions:</b> tap a lesion and slide until the pink covers the lesions. Read the severity (%).</li>
     </ol>
+    <details id="tour">
+      <summary>See the animated tutorial</summary>
+      <div class="in">
+        <button id="anim" aria-pressed="false" aria-label="Pause the animation of how to use the app" hidden><div><span id="ring"></span><span id="finger"></span></div><span id="pause"></span></button>
+        <div id="caps" hidden>
+          <p class="on">1. Photograph the leaf in the foreground. Any background works.</p>
+          <p>2. Choose AI and tap the leaf.</p>
+          <p>3. Tap a lesion and slide until the pink covers the lesions. Read the severity (%).</p>
+        </div>
+        <p class="note" id="noTour" hidden>The tutorial could not be loaded. Check the connection and try again.</p>
+      </div>
     </details>
     <div class="row">
       <label class="btn primary" for="cam">Take photo</label>
@@ -314,7 +317,8 @@ const PT = {
   'Leaf:': 'Folha:', 'Lesions:': 'Lesões:',
   'tap the background and slide until only the leaf is clear. If the background is complex, choose AI and tap the leaf.': 'toque no fundo e deslize até que só a folha fique clara. Se o fundo for complexo, escolha IA e toque na folha.',
   'tap a lesion and slide until the pink covers the lesions. Read the severity (%).': 'toque em uma lesão e deslize até o rosa cobrir as lesões. Leia a severidade (%).',
-  'Pause the animation of how to use the app': 'Pausar a animação de como usar o app', 'Steps in writing': 'Passo a passo por escrito',
+  'Pause the animation of how to use the app': 'Pausar a animação de como usar o app', 'See the animated tutorial': 'Ver tutorial animado',
+  'The tutorial could not be loaded. Check the connection and try again.': 'Não foi possível carregar o tutorial. Verifique a conexão e tente de novo.',
   '1. Photograph the leaf in the foreground. Any background works.': '1. Fotografe a folha em primeiro plano. Qualquer fundo serve.',
   '2. Choose AI and tap the leaf.': '2. Escolha IA e toque na folha.',
   '3. Tap a lesion and slide until the pink covers the lesions. Read the severity (%).': '3. Toque em uma lesão e deslize até o rosa cobrir as lesões. Leia a severidade (%).',
@@ -367,7 +371,7 @@ function setLang(l) {
   lang = l; document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
   $('langPt').setAttribute('aria-pressed', String(l === 'pt')); $('langEn').setAttribute('aria-pressed', String(l === 'en'));
   pageTexts.forEach((put) => put());
-  splashStatus(...splashNow); renderList(); showVersion(); loadGuide();
+  splashStatus(...splashNow); renderList(); showVersion();
 }
 for (const [id, l] of [['langPt', 'pt'], ['langEn', 'en']]) $(id).onclick = () => { setLang(l); try { localStorage.setItem(LANG_KEY, l); } catch (e) { } };
 
@@ -994,8 +998,8 @@ $('demo').onclick = () => {
 };
 
 // ---------- animated guide ----------
-// Real screens of the app (guide/capture.js makes them) over the example photo. Until they are all here, or if
-// one is missing, the steps in writing are open instead. Positions are pixels of the captured screen, 360 wide.
+// Opened by the person, below the steps in writing. Real screens of the app (guide/capture.js makes them) over the
+// example photo, loaded only then. Positions are pixels of the captured screen, 360 wide.
 // ui: screen; mark: marking over the photo; cap: caption; y: scroll; to: where the finger goes; tap: it taps at the end
 const SCENES = [
   { ui: 'color', cap: 0, ms: 4000 },
@@ -1008,27 +1012,26 @@ const SCENES = [
   ...[[31, 142], [29, 135], [27, 127], [25, 119], [24, 115]].map(([t, x]) => ({ ui: 't' + t, mark: 't' + t, cap: 2, ms: 350, to: [x, 563], slide: 1 })),
   { ui: 't24', mark: 't24', cap: 2, ms: 4500, ring: 1 }
 ];
-const guide = { lang: '', imgs: {}, i: 0, timer: 0, entered: false, paused: matchMedia('(prefers-reduced-motion:reduce)').matches };
-$('anim').setAttribute('aria-pressed', String(guide.paused));
-async function loadGuide() {
-  if (S.W || guide.lang === lang) return;
-  const l = guide.lang = lang, imgs = {}, add = (k, src, photo) => {
+const guide = { imgs: {}, i: 0, timer: 0, paused: false };
+$('tour').addEventListener('toggle', async () => {
+  if (!$('tour').open) { endGuide(); return; }
+  const imgs = {}, add = (k, src, photo) => {
     if (imgs[k]) return; const im = imgs[k] = new Image(); im.alt = ''; im.className = photo ? 'photo' : ''; im.src = src;
   };
-  for (const s of SCENES) add(s.ui, `guide/${l}-${s.ui}.webp`);
+  for (const s of SCENES) add(s.ui, `guide/${lang}-${s.ui}.webp`);
   add('photo', SAMPLE_JPG, true);
   for (const s of SCENES) if (s.mark) add('mark-' + s.mark, `guide/mark-${s.mark}.webp`, true);
+  guide.imgs = imgs;
   let ok = true;
-  try { await Promise.all(Object.values(imgs).map((im) => im.decode())); } catch (e) { console.warn('Animated guide not available', e); ok = false; }
-  if (guide.lang !== l || S.W) return;           // the language changed, or a photo was opened, meanwhile
+  try { await Promise.all(Object.values(imgs).map((im) => im.decode())); } catch (e) { console.warn('Tutorial not available', e); ok = false; }
+  if (guide.imgs !== imgs) return;               // closed, or a photo was opened, meanwhile
+  $('anim').hidden = $('caps').hidden = !ok; $('noTour').hidden = ok;
   if (ok) {
-    Object.values(guide.imgs).forEach((im) => im.remove());
-    $('ring').before(...Object.values(imgs)); guide.imgs = imgs; imgs.photo.classList.add('on');
+    $('ring').before(...Object.values(imgs)); imgs.photo.classList.add('on');
+    guide.paused = false; $('anim').setAttribute('aria-pressed', 'false'); showScene(0);
   }
-  $('anim').hidden = $('caps').hidden = !ok; $('ph').classList.toggle('anim', ok);
-  $('steps').open = !ok || guide.paused;
-  if (ok) showScene(0); else clearTimeout(guide.timer);
-}
+  $('tour').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+});
 function showScene(i) {
   clearTimeout(guide.timer); guide.i = i;
   const s = SCENES[i], u = (v) => `calc(${v}*var(--u))`, fin = $('finger');
@@ -1038,7 +1041,7 @@ function showScene(i) {
   fin.style.opacity = s.to ? 1 : 0; if (s.to) fin.style.translate = `${u(s.to[0])} ${u(s.to[1])}`;
   $('ring').classList.toggle('on', !!s.ring);
   [...$('caps').children].forEach((c, k) => c.classList.toggle('on', k === s.cap));
-  if (!guide.entered || guide.paused) return;
+  if (guide.paused) return;
   guide.timer = setTimeout(() => {
     if (s.tap) fin.classList.add('press');
     guide.timer = setTimeout(() => showScene((i + 1) % SCENES.length), 300);
@@ -1048,14 +1051,13 @@ $('anim').onclick = () => {
   guide.paused = !guide.paused; $('anim').setAttribute('aria-pressed', String(guide.paused));
   showScene(guide.i);
 };
-function endGuide() {                            // a photo is open: free the memory of the screens
+function endGuide() {                            // closed, or a photo is open: free the memory of the screens
   clearTimeout(guide.timer); Object.values(guide.imgs).forEach((im) => im.remove()); guide.imgs = {};
 }
 
 // splash: enter right away; the AI model downloads in the background meanwhile
 $('enter').onclick = () => {
   $('splash').classList.add('out');
-  guide.entered = true; if (guide.imgs.photo) showScene(0);
   setTimeout(() => { $('splash').hidden = true; }, 400);
 };
 // ---------- installing and working offline ----------
