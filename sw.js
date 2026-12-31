@@ -5,7 +5,10 @@
 // answers first. Transformers.js keeps the model
 // weights in a cache of its own ("transformers-cache"), which must not be deleted here.
 const APP = 'severityai-app-v1', LIB = 'severityai-lib-3.8.1';
-const FILES = ['./', 'manifest.webmanifest', 'fonts/inter.woff2', 'fonts/space-grotesk.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
+const FILES = ['./', 'manifest.webmanifest', 'fonts/inter.woff2', 'fonts/space-grotesk.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
+  // the animated guide: screens in each language, and the markings over the photo
+  ...['color', 'ai', 'leaf', 'step2', 'lesion', 't31', 't29', 't27', 't25', 't24'].flatMap((n) => [`guide/pt-${n}.webp`, `guide/en-${n}.webp`]),
+  ...['leaf', 'step2', 'lesion', 't31', 't29', 't27', 't25', 't24'].map((n) => `guide/mark-${n}.webp`)];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(APP).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

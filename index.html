@@ -9,7 +9,7 @@
 <title>SeverityAI</title>
 <meta name="claude:search" content="SeverityAI is a minimal phone-first tool for estimating plant disease severity from a leaf photo. The user uploads an image, taps the background to separate the whole leaf, then taps lesions to select them by color with a live threshold, and reads severity as lesion pixels over leaf pixels. It resembles a magic-wand color selection tool with a two-step workflow and a saved list of measurements.">
 <meta name="theme-color" content="#0f1210">
-<meta name="version" content="1.3.0"> <!-- raise it on every change that goes online, here and in package.json -->
+<meta name="version" content="1.4.0"> <!-- raise it on every change that goes online, here and in package.json -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -120,6 +120,27 @@ td button{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut
 #ph .row>label.btn{flex:1}
 #ph #demo{min-height:44px;font-size:14px;border:0;background:none;color:var(--leaf);text-decoration:underline}
 #ph .note{max-width:44ch}
+/* the animation: real screens of the app, made by guide/capture.js. 1 u = one pixel of a screen 360 wide */
+#anim{position:relative;width:min(260px,100%,34svh);aspect-ratio:360/580;container-type:inline-size;padding:0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--bg);display:block;min-height:0}
+#anim>div{--u:calc(100cqw/360);position:absolute;inset:0;transition:transform .5s ease}
+#anim img{position:absolute;left:0;top:0;width:100%;height:auto;opacity:0;display:block}
+#anim img.photo{left:calc(63*var(--u));top:calc(2*var(--u));width:calc(234*var(--u));height:calc(312*var(--u));border-radius:calc(16*var(--u))}
+#anim img.on{opacity:1}
+#finger,#ring{position:absolute;left:0;top:0;border-radius:50%}
+#finger{width:calc(44*var(--u));height:calc(44*var(--u));margin:calc(-22*var(--u));background:rgba(255,255,255,.4);border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.6);transition:translate .7s ease,scale .15s,background .15s,opacity .3s}
+#finger.press{scale:.7;background:rgba(255,255,255,.8)}
+#finger.slide{transition-duration:.25s,.15s,.15s,.3s}
+#ring{left:calc(6*var(--u));top:calc(366*var(--u));width:calc(148*var(--u));height:calc(62*var(--u));border:2px solid var(--rust);border-radius:calc(14*var(--u));opacity:0;transition:opacity .3s}
+#ring.on{opacity:1}
+#pause{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(15,18,16,.75);display:grid;place-items:center}
+#pause::before{content:"";width:8px;height:10px;border:solid #fff;border-width:0 3px}
+#anim[aria-pressed=true] #pause::before{width:0;height:0;border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent #fff;margin-left:2px}
+#caps{display:grid;max-width:34ch}
+#caps p{grid-area:1/1;margin:0;font-size:16px;color:var(--ink);visibility:hidden}
+#caps p.on{visibility:visible}
+#ph details{width:100%;max-width:46ch}
+#ph summary{justify-content:center;font-size:14px;color:var(--leaf);text-decoration:underline}
+#ph.anim>svg{display:none}
 .main.empty{grid-template-columns:minmax(0,1fr)}
 [hidden]{display:none!important}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px max(16px,env(safe-area-inset-bottom,0px));margin-top:auto}
@@ -148,11 +169,20 @@ html[lang=en] #about [lang=pt-BR],html[lang=pt-BR] #about [lang=en]{display:none
   <div id="ph">
     <svg viewBox="0 0 96 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 34 C24 6 68 4 90 28 C68 58 26 60 6 34Z" stroke-dasharray="5 6"/><path d="M6 34 Q48 29 90 28" stroke-linecap="round"/><circle cx="36" cy="22" r="4"/><circle cx="56" cy="42" r="5"/><circle cx="66" cy="20" r="3"/></svg>
     <strong>Take a photo or upload an image of a leaf</strong>
+    <button id="anim" aria-pressed="false" aria-label="Pause the animation of how to use the app" hidden><div><span id="ring"></span><span id="finger"></span></div><span id="pause"></span></button>
+    <div id="caps" hidden>
+      <p class="on">1. Photograph the leaf in the foreground. Any background works.</p>
+      <p>2. Choose AI and tap the leaf.</p>
+      <p>3. Tap a lesion and slide until the pink covers the lesions. Read the severity (%).</p>
+    </div>
+    <details id="steps" open>
+      <summary>Steps in writing</summary>
     <ol>
       <li>Photograph the target plant organ, such as a leaf, in the foreground. Any background works, plain or complex.</li>
       <li><b>Leaf:</b> tap the background and slide until only the leaf is clear. If the background is complex, choose AI and tap the leaf.</li>
       <li><b>Lesions:</b> tap a lesion and slide until the pink covers the lesions. Read the severity (%).</li>
     </ol>
+    </details>
     <div class="row">
       <label class="btn primary" for="cam">Take photo</label>
       <label class="btn" for="file">Upload</label>
@@ -284,6 +314,10 @@ const PT = {
   'Leaf:': 'Folha:', 'Lesions:': 'Lesões:',
   'tap the background and slide until only the leaf is clear. If the background is complex, choose AI and tap the leaf.': 'toque no fundo e deslize até que só a folha fique clara. Se o fundo for complexo, escolha IA e toque na folha.',
   'tap a lesion and slide until the pink covers the lesions. Read the severity (%).': 'toque em uma lesão e deslize até o rosa cobrir as lesões. Leia a severidade (%).',
+  'Pause the animation of how to use the app': 'Pausar a animação de como usar o app', 'Steps in writing': 'Passo a passo por escrito',
+  '1. Photograph the leaf in the foreground. Any background works.': '1. Fotografe a folha em primeiro plano. Qualquer fundo serve.',
+  '2. Choose AI and tap the leaf.': '2. Escolha IA e toque na folha.',
+  '3. Tap a lesion and slide until the pink covers the lesions. Read the severity (%).': '3. Toque em uma lesão e deslize até o rosa cobrir as lesões. Leia a severidade (%).',
   'See an example': 'Ver um exemplo', 'Install on this device': 'Instalar neste aparelho',
   'To install on an iPhone: open in Safari, tap Share, then "Add to Home Screen".': 'Para instalar no iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".',
   '✓ Ready to use offline on this device.': '✓ Pronto para usar sem internet neste aparelho.',
@@ -333,7 +367,7 @@ function setLang(l) {
   lang = l; document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
   $('langPt').setAttribute('aria-pressed', String(l === 'pt')); $('langEn').setAttribute('aria-pressed', String(l === 'en'));
   pageTexts.forEach((put) => put());
-  splashStatus(...splashNow); renderList(); showVersion();
+  splashStatus(...splashNow); renderList(); showVersion(); loadGuide();
 }
 for (const [id, l] of [['langPt', 'pt'], ['langEn', 'en']]) $(id).onclick = () => { setLang(l); try { localStorage.setItem(LANG_KEY, l); } catch (e) { } };
 
@@ -948,6 +982,7 @@ function emptyState() {
   $('ph').hidden = !none;
   $('vp').hidden = $('view').hidden = $('sevRow').hidden = $('panel').hidden = none;
   document.querySelector('.main').classList.toggle('empty', none);
+  if (!none) endGuide();
 }
 // The example photo opens unmarked, at step 1, so the user can practise on it.
 // Its background is full of other leaves, so the leaf is selected with the AI.
@@ -958,9 +993,69 @@ $('demo').onclick = () => {
   im.src = SAMPLE_JPG;
 };
 
+// ---------- animated guide ----------
+// Real screens of the app (guide/capture.js makes them) over the example photo. Until they are all here, or if
+// one is missing, the steps in writing are open instead. Positions are pixels of the captured screen, 360 wide.
+// ui: screen; mark: marking over the photo; cap: caption; y: scroll; to: where the finger goes; tap: it taps at the end
+const SCENES = [
+  { ui: 'color', cap: 0, ms: 4000 },
+  { ui: 'color', cap: 1, ms: 2000, to: [262, 501], tap: 1 },
+  { ui: 'ai', cap: 1, ms: 2000, to: [180, 158], tap: 1 },
+  { ui: 'leaf', mark: 'leaf', cap: 1, ms: 1500, to: [180, 158] },
+  { ui: 'leaf', mark: 'leaf', cap: 1, ms: 2000, y: 196, to: [264, 742], tap: 1 },
+  { ui: 'step2', mark: 'step2', cap: 2, ms: 2600, to: [159, 216], tap: 1 },
+  { ui: 'lesion', mark: 'lesion', cap: 2, ms: 1700, to: [148, 563], tap: 1 },
+  ...[[31, 142], [29, 135], [27, 127], [25, 119], [24, 115]].map(([t, x]) => ({ ui: 't' + t, mark: 't' + t, cap: 2, ms: 350, to: [x, 563], slide: 1 })),
+  { ui: 't24', mark: 't24', cap: 2, ms: 4500, ring: 1 }
+];
+const guide = { lang: '', imgs: {}, i: 0, timer: 0, entered: false, paused: matchMedia('(prefers-reduced-motion:reduce)').matches };
+$('anim').setAttribute('aria-pressed', String(guide.paused));
+async function loadGuide() {
+  if (S.W || guide.lang === lang) return;
+  const l = guide.lang = lang, imgs = {}, add = (k, src, photo) => {
+    if (imgs[k]) return; const im = imgs[k] = new Image(); im.alt = ''; im.className = photo ? 'photo' : ''; im.src = src;
+  };
+  for (const s of SCENES) add(s.ui, `guide/${l}-${s.ui}.webp`);
+  add('photo', SAMPLE_JPG, true);
+  for (const s of SCENES) if (s.mark) add('mark-' + s.mark, `guide/mark-${s.mark}.webp`, true);
+  let ok = true;
+  try { await Promise.all(Object.values(imgs).map((im) => im.decode())); } catch (e) { console.warn('Animated guide not available', e); ok = false; }
+  if (guide.lang !== l || S.W) return;           // the language changed, or a photo was opened, meanwhile
+  if (ok) {
+    Object.values(guide.imgs).forEach((im) => im.remove());
+    $('ring').before(...Object.values(imgs)); guide.imgs = imgs; imgs.photo.classList.add('on');
+  }
+  $('anim').hidden = $('caps').hidden = !ok; $('ph').classList.toggle('anim', ok);
+  $('steps').open = !ok || guide.paused;
+  if (ok) showScene(0); else clearTimeout(guide.timer);
+}
+function showScene(i) {
+  clearTimeout(guide.timer); guide.i = i;
+  const s = SCENES[i], u = (v) => `calc(${v}*var(--u))`, fin = $('finger');
+  for (const [k, im] of Object.entries(guide.imgs)) if (k !== 'photo') im.classList.toggle('on', k === s.ui || k === 'mark-' + s.mark);
+  $('anim').firstElementChild.style.transform = `translateY(${u(-(s.y || 0))})`;
+  fin.classList.toggle('slide', !!s.slide); fin.classList.toggle('press', !!s.slide);
+  fin.style.opacity = s.to ? 1 : 0; if (s.to) fin.style.translate = `${u(s.to[0])} ${u(s.to[1])}`;
+  $('ring').classList.toggle('on', !!s.ring);
+  [...$('caps').children].forEach((c, k) => c.classList.toggle('on', k === s.cap));
+  if (!guide.entered || guide.paused) return;
+  guide.timer = setTimeout(() => {
+    if (s.tap) fin.classList.add('press');
+    guide.timer = setTimeout(() => showScene((i + 1) % SCENES.length), 300);
+  }, s.slide ? 50 : s.ms - 300);
+}
+$('anim').onclick = () => {
+  guide.paused = !guide.paused; $('anim').setAttribute('aria-pressed', String(guide.paused));
+  showScene(guide.i);
+};
+function endGuide() {                            // a photo is open: free the memory of the screens
+  clearTimeout(guide.timer); Object.values(guide.imgs).forEach((im) => im.remove()); guide.imgs = {};
+}
+
 // splash: enter right away; the AI model downloads in the background meanwhile
 $('enter').onclick = () => {
   $('splash').classList.add('out');
+  guide.entered = true; if (guide.imgs.photo) showScene(0);
   setTimeout(() => { $('splash').hidden = true; }, 400);
 };
 // ---------- installing and working offline ----------
