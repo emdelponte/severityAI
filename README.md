@@ -3,8 +3,8 @@
 A minimal, phone-first web app to estimate plant disease severity from a leaf image,
 part of the TraineR2 family.
 
-After the splash screen the app opens empty, with a short animated guide, made of real screens of the app (photograph the target
-plant organ in the foreground, on any background, select the leaf, tap the lesions) and a **See an example** link
+After the splash screen the app opens empty, with a short guide (photograph the target
+plant organ in the foreground, on any background, select the leaf, tap the lesions), an optional animated tutorial made of real screens of the app, and a **See an example** link
 that loads a real leaf photo, unmarked, to practise on. That photo has a busy background, so
 it opens with AI leaf selection on; your own photos still start with selection by color.
 
@@ -41,7 +41,7 @@ Downloads that fail are retried.
 On the site the app can be installed on a phone or computer (`manifest.webmanifest`, `icons/`), and
 `sw.js` keeps it on the device. After one visit with internet, once it says "Ready to use offline",
 it opens and works with no connection, AI selection included. A new file that the app uses must be added to
-`FILES` in `sw.js`. The screens of the animated guide are in `guide/`; when the look of
+`FILES` in `sw.js`. The screens of the animated tutorial are in `guide/`; when the look of
 the app changes, make them again with `node guide/capture.js`. Fonts in `fonts/`: Inter and Space Grotesk.
 The **About the app** link in the footer opens a page written once in each language in `index.html` (`#about`).
 The interface is in Portuguese and English, chosen on the entry screen and remembered on the device; the first

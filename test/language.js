@@ -25,12 +25,13 @@ let failed = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FA
   async function measure(p, name) {
     await p.waitForTimeout(300); await shot(p, name + '-1-entrada'); await p.click('#enter'); await p.waitForTimeout(500); await shot(p, name + '-2-guia');
     const guide = await wide(p);
-    // the animated guide: in the language of the app, the finger taps where it should, and a tap pauses it
-    await p.waitForSelector('#ph.anim'); const src = await p.getAttribute('#anim img.on', 'src');
+    // the animated tutorial: closed until asked for, in the language of the app, the finger taps where it should, and a tap pauses it
+    const closed = await p.isVisible('#ph ol') && await p.isHidden('#anim'); await p.click('#tour summary'); await p.waitForSelector('#anim'); await p.waitForTimeout(700); await shot(p, name + '-7-tutorial'); const src = await p.getAttribute('#anim img.on', 'src');
     await p.waitForFunction(() => /-ai\./.test(document.querySelector('#anim img.on').src) && document.querySelector('#finger.press'), null, { timeout: 20000 }); await p.waitForTimeout(150);
     const off = await p.evaluate(() => { const m = (e) => { const r = document.querySelector(e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, a = m('#finger'), b = m('#anim img.photo'); return Math.hypot(a[0] - b[0], a[1] - b[1]); });
     await p.click('#anim'); const still = await p.getAttribute('#anim img.on', 'src'); await p.waitForTimeout(2500);
-    check(name + ': the animated guide plays in the right language and pauses', src.startsWith(`guide/${name === 'en' ? 'en' : 'pt'}-`) && off < 3 && await p.getAttribute('#anim img.on', 'src') === still && await p.isHidden('#steps ol'), `${src}, finger ${off.toFixed(1)} px off`);
+    check(name + ': the animated tutorial opens on request, in the right language, and pauses', closed && src.startsWith(`guide/${name === 'en' ? 'en' : 'pt'}-`) && off < 3 && await p.getAttribute('#anim img.on', 'src') === still, `${src}, finger ${off.toFixed(1)} px off`);
+    await p.click('#tour summary'); await p.waitForTimeout(200); check(name + ': and closes', await p.isHidden('#anim') && await p.locator('#anim img').count() === 0);
     await p.click('#aboutLink'); await shot(p, name + '-6-sobre'); const page = await p.innerText('#about'), aboutWide = await p.evaluate(() => { const a = document.querySelector('#about'); return a.scrollWidth - a.clientWidth; });
     const [mine, other] = name === 'en' ? ['About Severity', 'Sobre o'] : ['Sobre o Severity', 'About'];
     await p.keyboard.press('Escape'); const esc = await p.isHidden('#about'); await p.click('#aboutLink'); await p.locator('#about button:visible').click();
@@ -69,10 +70,10 @@ let failed = 0; const check = (n, ok, got) => { console.log(`${ok ? 'ok  ' : 'FA
   const gap = await p.evaluate(() => document.querySelector('.credit').getBoundingClientRect().top - document.querySelector('#splashStatus').getBoundingClientRect().bottom);
   check('the entry screen fits a small phone', gap >= 0, Math.round(gap) + ' px free'); await p.click('#enter'); await p.waitForTimeout(500); await shot(p, 'pequeno-guia'); check('and the guide too', await wide(p) <= 0 && await p.evaluate(() => { const h = document.querySelector('h1'); return h.scrollWidth <= h.clientWidth; })); await p.context().close();
   p = await open('pt-BR', { viewport: { width: 1280, height: 800 } }); await measure(p, 'computador'); await p.context().close();
-  {                                                                    // a screen is missing: the steps in writing take its place
+  {                                                                    // a screen is missing: the tutorial says so
     const ctx = await b.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' }); await ctx.route(/huggingface|jsdelivr|en-t24/, (r) => r.abort());
-    p = await ctx.newPage(); await p.goto(url); await p.click('#enter'); await p.waitForTimeout(1000);
-    check('without its screens the guide shows the steps in writing', await p.isVisible('#steps ol') && await p.isHidden('#anim')); await ctx.close();
+    p = await ctx.newPage(); await p.goto(url); await p.click('#enter'); await p.click('#tour summary');
+    await p.waitForSelector('#noTour', { timeout: 5000 }).catch(() => { }); check('without its screens the tutorial says so', await p.isVisible('#noTour') && await p.isHidden('#anim')); await ctx.close();
   }
   // texts written in the code, including those this test does not reach
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), dict = src.slice(src.indexOf('const PT = {'), src.indexOf('const LANG_KEY'));
