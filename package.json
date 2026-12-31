@@ -2,7 +2,7 @@
   "name": "severityai",
   "private": true,
   "license": "GPL-3.0-only",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Plant disease severity from a leaf photo, in the browser",
   "scripts": { "test": "node test/language.js && node test/offline.js" }
 }
